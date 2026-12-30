@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Rathinam Techzone | 3D Campus</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;font-family:Arial,sans-serif;background:#9fc4df}#scene{position:fixed;inset:0}#scene canvas{display:block;width:100%;height:100%}.panel{position:fixed;z-index:2;top:14px;left:14px;max-width:min(470px,calc(100vw - 28px));padding:14px 16px;border-radius:14px;background:rgba(9,27,45,.88);color:white;box-shadow:0 8px 28px #172b3d55;backdrop-filter:blur(8px)}h1{font-size:clamp(18px,3vw,25px);margin:0 0 5px}.sub{font-size:12px;color:#c6d9e8;margin-bottom:11px}.tools{display:flex;gap:7px;flex-wrap:wrap}input,button{border:0;border-radius:8px;padding:10px;font-size:14px}input{width:220px;max-width:60vw}button{background:#e5b94d;color:#172638;font-weight:bold;cursor:pointer}#info{font-size:13px;margin-top:10px;color:#e5edf4;min-height:16px}.hint{position:fixed;z-index:2;right:14px;bottom:14px;background:#102a43d9;color:white;border-radius:10px;padding:9px 12px;font-size:12px}
+</style></head><body>
+<div id="scene"></div><div class="panel"><h1>Rathinam Techzone – 3D Campus</h1><div class="sub">Interactive campus model · drag to rotate · scroll to zoom</div><div class="tools"><input id="search" list="placesList" placeholder="Search campus building"><datalist id="placesList"></datalist><button onclick="findPlace()">Find</button><button onclick="resetView()">Reset</button></div><div id="info">Select a building to explore.</div></div><div class="hint">3D model · Drag: rotate · Scroll: zoom · Right-drag: pan</div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+const root=document.getElementById('scene'),scene=new THREE.Scene();scene.background=new THREE.Color(0x9fc4df);scene.fog=new THREE.Fog(0x9fc4df,330,650);
+const camera=new THREE.PerspectiveCamera(48,innerWidth/innerHeight,.1,1500);camera.position.set(190,190,230);
+const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;root.appendChild(renderer.domElement);
+const controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.target.set(0,0,0);controls.maxPolarAngle=Math.PI/2.08;controls.minDistance=45;controls.maxDistance=550;
+scene.add(new THREE.HemisphereLight(0xeaf6ff,0x64745a,2));const sun=new THREE.DirectionalLight(0xfff2d6,3);sun.position.set(-120,240,130);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-260;sun.shadow.camera.right=260;sun.shadow.camera.top=260;sun.shadow.camera.bottom=-260;scene.add(sun);
+const mat=(c,r=.8)=>new THREE.MeshStandardMaterial({color:c,roughness:r});
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(520,450),mat(0x6e9d65));ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
+// campus roads and walkways
+function slab(x,z,w,d,color,y=.12){let o=new THREE.Mesh(new THREE.BoxGeometry(w,.22,d),mat(color));o.position.set(x,y,z);o.receiveShadow=true;scene.add(o)}
+slab(0,0,500,13,0x343d46);slab(0,0,13,430,0x343d46);slab(-155,0,9,370,0x414b52);slab(155,0,9,370,0x414b52);slab(0,-175,330,9,0x414b52);slab(0,175,330,9,0x414b52);
+// dashed road markings
+for(let z=-205;z<210;z+=20){let m=new THREE.Mesh(new THREE.BoxGeometry(.45,.08,9),mat(0xf5e9b5));m.position.set(0,.28,z);scene.add(m)}
+const places=[
+['Engineering College',-75,-72,48,28,30,0xd8e2e8],['Arts College',-8,-78,40,25,28,0xe2c58d],['Admin Block',65,-78,34,29,25,0xd7dfe8],['School of Architecture',135,-70,40,22,29,0xcab8dc],['MBA Institution',-150,5,38,24,26,0xa8c9c0],['Boys Hostel',-78,75,39,27,28,0xd9aaa0],['Sports Hostel',-8,82,34,22,25,0xb7c9dc],['NRI Hostel',65,78,36,26,26,0xd8c48e],['Girls Hostel',137,65,40,27,27,0xdab5ca],['KPM Girls Hostel',-150,125,37,23,25,0xb8cba9],['Engineering Library',-8,-5,34,24,28,0xe8dfb6],['Food Court',65,-5,30,18,22,0xd99e6e],['Arts Library',137,-5,31,23,25,0xb1c3dc],['Seminar Hall',-78,5,39,19,25,0xc9b3df],['IT Park and SEZ',-78,-155,51,31,34,0x9eb8ca],['Physics and Chemistry Labs',65,-155,46,26,29,0xb4c9d8],['Mechanical and Electrical Labs',137,-145,48,26,29,0xc3b4aa],['KPM School',-150,-150,38,22,25,0xd9c69c]
+];const selectable=[];
+function addLabel(t,x,y,z){const c=document.createElement('canvas');c.width=512;c.height=100;const q=c.getContext('2d');q.fillStyle='rgba(12,30,48,.88)';q.beginPath();q.roundRect(5,5,502,90,15);q.fill();q.font='bold 29px Arial';q.textAlign='center';q.textBaseline='middle';q.fillStyle='white';q.fillText(t,256,50,480);const s=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),depthTest:false}));s.position.set(x,y,z);s.scale.set(46,9,1);scene.add(s)}
+function building(p){const [name,x,z,w,h,d,color]=p;const group=new THREE.Group();const body=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(color));body.position.y=h/2;body.castShadow=true;body.receiveShadow=true;group.add(body);
+// visible facade bands, windows and roof parapet
+for(let floor=1;floor<Math.max(2,Math.floor(h/7));floor++){const band=new THREE.Mesh(new THREE.BoxGeometry(w+.3,.45,d+.3),mat(0x9aa8b1));band.position.y=floor*7;group.add(band)}
+const roof=new THREE.Mesh(new THREE.BoxGeometry(w+1.5,1.3,d+1.5),mat(0x596a78));roof.position.y=h+.65;group.add(roof);
+const winMat=mat(0x4c7894,.35);for(let side of [-1,1])for(let xx=-w/2+4;xx<w/2-2;xx+=7){for(let yy=4;yy<h-2;yy+=7){let win=new THREE.Mesh(new THREE.BoxGeometry(2.8,3.2,.22),winMat);win.position.set(x+xx,yy,z+side*(d/2+.13));scene.add(win)}}
+const entrance=new THREE.Mesh(new THREE.BoxGeometry(Math.min(8,w/3),6,.5),mat(0x354d60));entrance.position.set(x,3,z+d/2+.25);scene.add(entrance);
+const base=new THREE.Mesh(new THREE.BoxGeometry(w+5,1.1,d+5),mat(0xb6b8b2));base.position.set(x,.1,z);base.receiveShadow=true;scene.add(base);group.position.set(x,0,z);scene.add(group);addLabel(name,x,h+13,z);selectable.push({name,x,z,mesh:body,group});const opt=document.createElement('option');opt.value=name;document.getElementById('placesList').appendChild(opt)}
+for(const p of places)building(p);
+// landscaped trees around roads and open spaces
+function tree(x,z){const trunk=new THREE.Mesh(new THREE.CylinderGeometry(1,1.4,7,7),mat(0x76533a));trunk.position.set(x,3.5,z);trunk.castShadow=true;scene.add(trunk);const crown=new THREE.Mesh(new THREE.SphereGeometry(5.5,9,7),mat(0x347b48));crown.position.set(x,10,z);crown.castShadow=true;scene.add(crown)}
+for(let x=-220;x<=220;x+=25){if(Math.abs(x)>20){tree(x,-18);tree(x,20)}}for(let z=-195;z<=195;z+=27){tree(-185,z);tree(185,z)}
+// sports grounds and swimming pool
+function field(name,x,z,w,d,color){const f=new THREE.Mesh(new THREE.BoxGeometry(w,.25,d),mat(color));f.position.set(x,.25,z);scene.add(f);addLabel(name,x,5,z)}
+field('Cricket Ground',-5,205,100,55,0x57945a);field('Football Ground',135,195,90,50,0x57945a);field('Basketball Court',-155,195,45,30,0xb68b59);field('Swimming Pool',-155,-75,50,28,0x4da9c8);
+// entrance gate
+for(const x of [-18,18]){const pillar=new THREE.Mesh(new THREE.BoxGeometry(4,17,4),mat(0xe4e8e9));pillar.position.set(x,8.5,-218);scene.add(pillar)}const beam=new THREE.Mesh(new THREE.BoxGeometry(42,4,5),mat(0xd5a63d));beam.position.set(0,18,-218);scene.add(beam);addLabel('MAIN ENTRANCE',0,27,-218);
+const ray=new THREE.Raycaster(),mouse=new THREE.Vector2();function focus(p){document.getElementById('info').textContent='Selected: '+p.name;controls.target.set(p.x,8,p.z);camera.position.set(p.x+58,55,p.z+65)}
+window.findPlace=()=>{let q=document.getElementById('search').value.toLowerCase().trim();let p=selectable.find(v=>v.name.toLowerCase().includes(q));if(p)focus(p);else document.getElementById('info').textContent='Building not found. Select a suggestion.'};window.resetView=()=>{camera.position.set(190,190,230);controls.target.set(0,0,0);document.getElementById('info').textContent='Select a building to explore.'};renderer.domElement.addEventListener('click',e=>{const r=renderer.domElement.getBoundingClientRect();mouse.x=(e.clientX-r.left)/r.width*2-1;mouse.y=-(e.clientY-r.top)/r.height*2+1;ray.setFromCamera(mouse,camera);const hit=ray.intersectObjects(selectable.map(p=>p.mesh));if(hit.length){let p=selectable.find(v=>v.mesh===hit[0].object);focus(p)}});
+function animate(){requestAnimationFrame(animate);controls.update();renderer.render(scene,camera)}animate();addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+</script></body></html>
